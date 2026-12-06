@@ -275,3 +275,11 @@ MIT License - Xem file [LICENSE](LICENSE) để biết thêm chi tiết
 ⭐ Nếu project hữu ích, hãy cho 1 star nhé!
 
 </div>
+
+
+## GNN update - 2026-12-06
+
+The current Python GraphSAGE app is in [`cvjd_gnn/`](cvjd_gnn/README.md).
+See its README for installation, Vietnamese/English OCR, demo training and local web usage.
+Private CV datasets, local reports and trained checkpoints are not included.
+Existing branch-specific files are preserved.
