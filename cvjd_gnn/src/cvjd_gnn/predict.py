@@ -95,3 +95,18 @@ def evaluate(folder: Path, data_dir: Path) -> dict:
     extended = add_queries(context, queries, encoder)
     metrics, _ = inference_metrics(model, extended, dataset.labelled_pairs("test"), "cpu")
     return {"dataset_kind": run["dataset"]["dataset_kind"], "test": metrics, "warnings": run["dataset"]["warnings"]}
+
+
+def score_live_jobs(loaded_run, text, skills, jobs):
+    from .graph import add_job_queries
+    model, encoder, context, _, run = loaded_run
+    if run["dataset"]["dataset_kind"] == "synthetic_demo" or not jobs:
+        return {}
+    documents = [Document(j["jd_id"], j["jd_text"], tuple(j["jd_skills"]), j["jd_title"]) for j in jobs]
+    extended = add_job_queries(context, documents, encoder)
+    extended = add_queries(extended, [Document("__live_cv__", text, tuple(skills))], encoder)
+    ci = torch.full((len(jobs),), len(context.cv_ids), dtype=torch.long)
+    ji = torch.arange(len(context.job_ids), len(context.job_ids) + len(jobs))
+    with torch.no_grad():
+        probabilities = model(extended.graph, ci, ji).softmax(-1)
+    return {job["jd_id"]: round(float(100 * (p[2] + .5 * p[1])), 2) for job, p in zip(jobs, probabilities)}

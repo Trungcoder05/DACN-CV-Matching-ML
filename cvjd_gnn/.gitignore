@@ -12,6 +12,21 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/reference/
+data/exports/
 data/demo/
 runs/
 .env
+.env.*
+!.env.example
+# Local reports may embed original CV datasets and full source/data archives.
+reports/
+# Machine maintenance helpers are unrelated to this project.
+scripts/cleanup_caches.ps1
+scripts/remove_selected_isos.ps1
+scripts/audit_machine_storage.py
+scripts/audit_cleanup.py
+scripts/make_storage_review.py
+scripts/make_cleanup_review.py
+models/ocr/tessdata/*.traineddata
+models/ocr/tessdata/*.pending

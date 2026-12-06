@@ -81,3 +81,17 @@ def pair_tensors(context: Context, pairs: list[Pair]) -> tuple[torch.Tensor, tor
     return (torch.tensor([cv_index[p.cv_id] for p in pairs], dtype=torch.long),
             torch.tensor([jd_index[p.jd_id] for p in pairs], dtype=torch.long),
             torch.tensor([p.label for p in pairs], dtype=torch.long))
+
+
+def add_job_queries(context: Context, jobs: list[Document], encoder: TextEncoder) -> Context:
+    """Unseen jobs only receive messages; training context remains fixed.
+
+    This enables inference, but does not establish accuracy on unseen jobs.
+    """
+    graph = context.graph.clone().to("cpu")
+    offset = len(context.job_ids)
+    graph.x_dict["jd"] = torch.cat([graph.x_dict["jd"], encoder.transform([f"{d.title} {d.text}" for d in jobs])])
+    skill_index = {name: i for i, name in enumerate(context.skill_names)}
+    edges = [(skill_index[s], offset + i) for i, job in enumerate(jobs) for s in job.skills if s in skill_index]
+    graph.edge_index_dict[SKILL_TO_JD] = torch.cat([graph.edge_index_dict[SKILL_TO_JD], edge_tensor(edges)], dim=1)
+    return Context(graph, context.cv_ids, context.job_ids + [d.id for d in jobs], context.skill_names)

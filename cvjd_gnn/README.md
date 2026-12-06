@@ -1,8 +1,68 @@
 # CV–JD GNN — Đồ án chuyên ngành
 
+## Chạy bản mã nguồn tải từ GitHub
+
+Trong repository `Trungcoder05/DACN-CV-Matching-ML`, mã nguồn này nằm trong `cvjd_gnn/`. Các đường dẫn và kết quả thực nghiệm bên dưới mô tả máy phát triển; bản GitHub không kèm CV cá nhân, Excel/PDF chứa dữ liệu gốc, checkpoint riêng, môi trường Python hoặc cache.
+
+Mở PowerShell trong `cvjd_gnn`, cài `uv`, rồi chạy:
+
+```powershell
+.\scripts\setup.ps1 -WithOcr
+.\.venv\Scripts\python.exe -m cvjd_gnn make-demo --output data/demo --cvs 60
+.\.venv\Scripts\python.exe -m cvjd_gnn train --data data/demo --output runs/demo --config configs/train.json
+.\.venv\Scripts\python.exe -X utf8 -m cvjd_gnn web --port 8000
+```
+
+Mở http://127.0.0.1:8000. Chỉ tạo dữ liệu/run demo khi thư mục đích chưa tồn tại. Demo dùng dữ liệu giả lập để chạy thử; muốn suy luận GNN với dữ liệu thực, chuẩn bị ba CSV theo `docs/DATA_FORMAT.md` và huấn luyện một run riêng. Khi chưa có checkpoint thực, chế độ tìm tin sử dụng đối chiếu kỹ năng và hiển thị cảnh báo. Các script xuất báo cáo/Excel cần dữ liệu và kết quả chạy tương ứng trên máy của bạn. OCR dùng trọng số có sẵn; cài OCR không đồng nghĩa huấn luyện lại GNN.
+
 Dự án Python phân tích mức phù hợp giữa CV và vị trí thực tập CNTT bằng **GNN GraphSAGE trên đồ thị nhiều loại nút**, triển khai trực tiếp bằng PyTorch. Code chạy trên CPU, tự huấn luyện mô hình, không gọi API AI. Có pipeline dữ liệu, mô hình đối chứng, lưu checkpoint, đánh giá và chấm CV mới.
 
-**Trạng thái:** đã có code chạy được với dữ liệu mẫu để kiểm thử. Chưa có kết quả nghiên cứu trên dataset hoàn chỉnh. Dữ liệu mẫu chỉ là nhân vật và công việc giả lập, không dùng số đo của nó làm kết quả đồ án.
+**Trạng thái 22/11/2026:** web đọc CV PDF/DOCX/ảnh, nhận diện kỹ năng và lấy tin tuyển dụng công khai. Có GNN `team_weak_v1` học trên 3.674 CV / 11.022 cặp từ file nhóm bằng nhãn heuristic; chưa có kiểm chứng bằng nhãn chuyên gia. Macro-F1 test 0,460, thấp hơn quy tắc kỹ năng 0,645. Đây là bản thử nghiệm, chưa phải hệ thống tư vấn tuyển dụng đã xác nhận chất lượng. Xem [báo cáo cập nhật](reports/real_cv_update.md).
+
+## Chạy lại web sau khi tắt máy
+
+**Cập nhật 28/11/2026:** đã thử ảnh CV IT thực tế qua trình duyệt: nhận 42 kỹ năng (trước sửa: 15), nhận ra mục dự án khi tiêu đề OCR bị lỗi. Bổ sung Rails, Next.js, công cụ kiểm thử, cloud và các tên viết khác nhau; lọc tin HR/cơ khí và bỏ kết quả không có kỹ năng chuyên môn trùng. Kỹ năng chưa nằm trong danh mục GNN được ghi rõ, vẫn dùng để đối chiếu tin. Bộ kiểm thử đạt 60/60; kiểm tra upload ảnh, hai cách xếp hạng và giao diện mobile đều đạt. Xem [minh chứng không chứa nguyên văn CV](reports/real_image_cv_fixed_20261128.json). Đây là sửa bộ nhận diện/quy tắc lọc, chưa huấn luyện lại hoặc chứng minh chất lượng GNN trên CV thật.
+
+Nhấp đúp `start_web.cmd`, hoặc chạy trong PowerShell tại thư mục dự án:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m cvjd_gnn web --port 8000
+```
+
+Mở **http://127.0.0.1:8000**, chọn **CV thật · Tìm tin đang tuyển**, tải tệp rồi kiểm tra văn bản đã đọc và bấm **Phân tích CV**. Không cần huấn luyện lại sau mỗi lần khởi động. Giữ cửa sổ chạy web mở; Ctrl+C để dừng. Nếu web đang chạy sẵn, chỉ cần mở lại địa chỉ và Ctrl+F5.
+
+- PDF có lớp văn bản, DOCX, PNG/JPG, TXT/JSON; tối đa 8 MB và 15 trang PDF. Ảnh dùng **Tesseract LSTM Việt–Anh** với mô hình `tessdata_best` đã huấn luyện sẵn. Không tự thay chữ theo CV mẫu. OCR có thể còn sai dấu/tên riêng; người dùng kiểm tra và sửa trước khi phân tích. PDF scan cần xuất ảnh để OCR. DOC cũ cần lưu thành DOCX.
+- CV tải lên xử lý trong bộ nhớ, không tự lưu hoặc dùng lại để train. Nội dung CV không gửi tới nguồn tuyển dụng. OCR chạy cục bộ; giao diện cho sửa nội dung trước khi phân tích.
+- Việt Nam: tối đa 40 tin CNTT từ 200 tin gần nhất của Bosch trên SmartRecruiters; quốc tế: một trang tin Arbeitnow, chủ yếu châu Âu. Nguồn không bao phủ mọi công ty. Bộ lọc thực tập/junior dựa trên tên tin và metadata, không xác nhận tất cả điều kiện ứng tuyển.
+- Tải tin khi có yêu cầu, cache 15 phút; ghi giờ tải, nguồn và link gốc. Khi nguồn lỗi, báo rõ dữ liệu cũ hoặc không có tin; không tạo tin giả. Đây là cập nhật định kỳ theo yêu cầu, không phải dữ liệu tức thời bảo đảm còn hạn.
+- Mặc định xếp theo số kỹ năng trùng; có tùy chọn GNN thử nghiệm cho JD mới. Tỷ lệ kỹ năng và điểm GNN là hai đại lượng riêng. Bộ demo không chấm tin tuyển dụng thật.
+- Web hiện phục vụ trên máy này (`127.0.0.1`); chưa triển khai tên miền/HTTPS cho người ngoài truy cập.
+
+### Cài OCR tiếng Việt trên máy khác
+
+```powershell
+.\scripts\setup.ps1 -WithOcr
+```
+
+Hoặc cài riêng trên môi trường đã có:
+
+```powershell
+uv pip install --python .venv\Scripts\python.exe tesserocr==2.13.0 pillow==13.0.0
+.\.venv\Scripts\python.exe -X utf8 scripts\setup_ocr.py
+```
+
+Khởi động lại web sau khi cài. Bộ nhận dạng và trọng số chạy tại máy, không gửi ảnh CV ra ngoài. Lần cài đầu tải khoảng 28 MB trọng số từ [tessdata_best](https://github.com/tesseract-ocr/tessdata_best), có revision và SHA-256 trong `models/ocr/provenance.json`; script kiểm tra hash trước khi sử dụng tệp tải về. Nếu đặt mô hình ở nơi khác, cấu hình `CVJD_OCR_DATA` tới thư mục chứa `vie.traineddata` và `eng.traineddata`. Máy Windows chưa cài bộ này dùng Windows OCR dự phòng và hiển thị cảnh báo rõ ngôn ngữ.
+
+Đây là **tích hợp mô hình OCR đã huấn luyện sẵn**, chưa fine-tune OCR hoặc GNN trên ảnh CV của người dùng. Đo thêm nhiều CV có bản chép đúng và tập test độc lập trước khi quyết định fine-tune. Minh chứng thử ảnh hiện tại: [vietnamese_ocr_check_20261128.json](reports/vietnamese_ocr_check_20261128.json); số cụm đúng chỉ tính trên các cụm được chọn để kiểm tra, không phải độ chính xác toàn bộ CV.
+
+## Nguồn dataset mới
+
+Đã tải [VietJobs của VinNLP](https://github.com/VinNLP/VietJobs): 48.092 JD đa ngành, giai đoạn 7–10/2025. Trong đó 1.906 bản ghi ngành CNTT, còn 1.857 JD khác nhau sau loại trùng tiêu đề+nội dung. Đây là dữ liệu JD lịch sử, **không phải 48.092 CV hay cặp CV–JD có nhãn**. Chưa ghép hoặc tạo nhãn giả để gọi là dữ liệu huấn luyện hoàn chỉnh.
+
+- Gốc và thông tin nguồn/checksum: `data/raw/vietjobs/`.
+- Bảng `jobs.csv` theo schema dự án: `data/reference/vietjobs_it/`.
+- Tái tạo: `.\.venv\Scripts\python.exe -X utf8 scripts/fetch_vietjobs.py` (tải bản cố định theo revision nếu chưa có).
+- Dataset nhóm dùng train thử: `data/processed/team_weak_v1/`; checkpoint và đối chứng: `runs/team_weak_v1/`. File tổng hợp gốc không bị sửa.
 
 ## Mở và chạy trên máy này
 
@@ -84,7 +144,7 @@ Tạo JSON UTF-8 như sau:
 .\.venv\Scripts\python.exe -m cvjd_gnn predict --run runs/final_v1 --cv-json data/raw/cv_moi.json --top-k 5 --output runs/final_v1/prediction_001.csv
 ```
 
-Cũng nhận file văn bản qua `--cv-text data/raw/cv_moi.txt`; khi không có danh sách kỹ năng, chương trình dùng từ điển kỹ năng đã biết để tìm từ khóa. Bản đầu chưa có OCR/PDF parser. Với PDF, trích văn bản và kiểm tra lại trước khi nhập.
+Cũng nhận file văn bản qua `--cv-text data/raw/cv_moi.txt`; khi không có danh sách kỹ năng, CLI dùng từ điển kỹ năng đã biết để tìm từ khóa. Để tải PDF/DOCX/ảnh và xem bản trích xuất, dùng web như hướng dẫn đầu trang.
 
 Kết quả gồm vị trí, lớp dự đoán, điểm xếp hạng 0–100 và kỹ năng trùng/thiếu. Điểm bằng `100 × (0.5 × p_medium + p_high)`, không phải xác suất được tuyển. Danh sách kỹ năng trùng/thiếu là đối chiếu kỹ năng, không phải giải thích nhân quả của GNN.
 
@@ -124,7 +184,7 @@ runs/<ten-run>/
 Cần `uv`. Đã cố định Python 3.12 và thư viện trong `uv.lock`; mặc định tải PyTorch CPU, không cần GPU:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+.\scripts\setup.ps1
 ```
 
 Lệnh trên cài vào `.venv`, đặt Python tải về trong `.python` và cache trong `.cache`. Nếu dùng GPU, cần chủ động đổi bản PyTorch, tạo lại lock và kiểm thử môi trường trước khi đặt `device` thành `cuda`.

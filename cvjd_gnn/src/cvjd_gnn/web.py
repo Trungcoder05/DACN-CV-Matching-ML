@@ -25,6 +25,65 @@ class InferenceService:
         self._lock = threading.Lock()
         self._cache_key = None
         self._loaded = None
+        from .jobs import JobFeed
+        self.feed = JobFeed()
+
+    def opportunities(self, payload):
+        from .jobs import match_jobs
+        from .profile import analyze_profile
+        from .predict import load_run, score_live_jobs
+        if not isinstance(payload, dict):
+            raise DataError("Yêu cầu phải là JSON object.")
+        text = payload.get("cv_text")
+        if not isinstance(text, str) or not 20 <= len(text.strip()) <= MAX_TEXT:
+            raise DataError("CV cần từ 20 đến 100.000 ký tự.")
+        skills = payload.get("cv_skills")
+        if skills is not None and not (isinstance(skills, str) or isinstance(skills, list) and all(isinstance(s, str) for s in skills)):
+            raise DataError("Danh sách kỹ năng không hợp lệ.")
+        market, top_k = payload.get("market", "vn"), payload.get("top_k", 5)
+        entry_only, keywords = payload.get("entry_only", True), payload.get("keywords", "")
+        sort_by = payload.get("sort_by", "skills")
+        if not isinstance(market, str) or market not in {"vn", "international"} or not isinstance(sort_by, str) or sort_by not in {"skills", "gnn"}:
+            raise DataError("Bộ lọc không hợp lệ.")
+        if type(top_k) is not int or not 1 <= top_k <= 50 or type(entry_only) is not bool:
+            raise DataError("Số kết quả hoặc bộ lọc cấp độ không hợp lệ.")
+        if not isinstance(keywords, str) or len(keywords) > 100:
+            raise DataError("Từ khóa vị trí/địa điểm tối đa 100 ký tự.")
+        profile = analyze_profile(text, skills)
+        feed = self.feed.get(market)
+        jobs = match_jobs(feed["jobs"], profile["skills"], entry_only=entry_only, keywords=keywords.strip())
+        warnings = list(feed["warnings"])
+        warnings.append("Chỉ hiển thị vị trí CNTT có ít nhất một kỹ năng chuyên môn trùng với CV; có thể ít hơn số kết quả bạn chọn.")
+        scores, run_id = {}, payload.get("run_id")
+        unknown_skills = []
+        model_info = next((m for m in self.models() if m["id"] == run_id), None)
+        if model_info and model_info["dataset_kind"] != "synthetic_demo":
+            with self._lock:
+                folder = self.runs_dir / run_id
+                signature = (str(folder), tuple((name, (folder / name).stat().st_mtime_ns, (folder / name).stat().st_size) for name in RUN_FILES))
+                if self._cache_key != signature:
+                    self._loaded = load_run(folder)
+                    self._cache_key = signature
+                scores = score_live_jobs(self._loaded, text, profile["skills"], jobs)
+                unknown_skills = sorted(set(profile["skills"]) - set(self._loaded[2].skill_names))
+            warnings.append("Điểm GNN là thử nghiệm: bộ kiểm thử cũ chỉ có JD đã biết, chưa xác nhận chất lượng trên tin mới hoặc CV tiếng Việt.")
+            if model_info["has_weak_labels"]:
+                warnings.append("GNN đang học nhãn tự động; điểm này chưa thay thế đánh giá của người tuyển dụng.")
+        else:
+            warnings.append("Chưa có GNN huấn luyện trên dữ liệu thật được chọn. Tin đang tuyển được đối chiếu theo kỹ năng; điểm mô hình demo không dùng cho tin thật.")
+        for job in jobs:
+            job["gnn_score"] = scores.get(job["jd_id"])
+        if sort_by == "gnn" and scores:
+            jobs.sort(key=lambda j: (-j["gnn_score"], -j["matched_count"], j["jd_id"]))
+        actual_sort = "gnn" if sort_by == "gnn" and scores else "skills"
+        if sort_by == "gnn" and not scores:
+            warnings.append("Không có điểm GNN khả dụng; đang sắp xếp theo kỹ năng trùng.")
+        return {"mode": "live", "ranked_jobs": jobs[:top_k], "profile": profile,
+                "recognized_skills": profile["skills"], "unknown_graph_skills": unknown_skills,
+                "total_candidates": len(jobs), "sort_by": actual_sort,
+                "feed": {k: v for k, v in feed.items() if k not in {"jobs", "attempted_at", "warnings"}},
+                "warnings": warnings, "run_id": run_id if model_info else None,
+                "note": "Đối chiếu kỹ năng được nhắc tới, không suy ra mức thành thạo hay xác suất được tuyển. Kiểm tra yêu cầu bắt buộc và trạng thái tại tin gốc."}
 
     def models(self) -> list[dict]:
         models = []
@@ -151,7 +210,8 @@ def make_server(runs_dir: Path, port: int = 8000) -> ThreadingHTTPServer:
         def do_POST(self):
             if not self.local_request():
                 return
-            if urlsplit(self.path).path != "/api/predict":
+            path = urlsplit(self.path).path
+            if path not in {"/api/predict", "/api/extract", "/api/opportunities"}:
                 self.json_response(404, {"error": "Không tìm thấy chức năng."})
                 return
             if self.headers.get_content_type() != "application/json":
@@ -161,12 +221,21 @@ def make_server(runs_dir: Path, port: int = 8000) -> ThreadingHTTPServer:
                 size = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 size = 0
-            if size <= 0 or size > MAX_BODY:
-                self.json_response(413, {"error": "Nội dung gửi lên phải có kích thước từ 1 byte đến 1 MB."})
+            limit = 12 * 1024 * 1024 if path == "/api/extract" else MAX_BODY
+            if size <= 0 or size > limit:
+                self.json_response(413, {"error": "Yêu cầu vượt giới hạn kích thước (CV tối đa 8 MB; văn bản tối đa 1 MB)."})
                 return
             try:
                 payload = json.loads(self.rfile.read(size).decode("utf-8"))
-                result = service.analyze(payload)
+                if path == "/api/extract":
+                    from .ingestion import extract_document
+                    if not isinstance(payload, dict):
+                        raise DataError("Yêu cầu phải là JSON object.")
+                    result = extract_document(payload.get("filename"), payload.get("content_base64"))
+                elif path == "/api/opportunities":
+                    result = service.opportunities(payload)
+                else:
+                    result = service.analyze(payload)
                 self.json_response(200, result)
             except (DataError, ValueError, UnicodeError) as exc:
                 self.json_response(400, {"error": str(exc)})

@@ -84,3 +84,51 @@ def test_no_arbitrary_file_or_checkpoint_access(web_server):
 
 def test_missing_run_directory_is_an_empty_catalog(tmp_path):
     assert InferenceService(tmp_path / "not_created").models() == []
+
+
+def test_extract_upload_route(web_server):
+    import base64
+    server, _ = web_server
+    content = base64.b64encode("Học vấn: Đại học. Dự án Python và SQL.".encode()).decode()
+    status, raw, _ = request(server, "POST", "/api/extract", {"filename": "cv.txt", "content_base64": content})
+    assert status == 200 and "Python" in json.loads(raw)["cv_text"]
+    assert request(server, "POST", "/api/extract", {"filename": "cv.exe", "content_base64": content})[0] == 400
+
+
+def test_live_route_never_uses_demo_gnn_for_real_vacancy(web_server, monkeypatch):
+    from cvjd_gnn.jobs import JobFeed
+    monkeypatch.setattr(JobFeed, "get", lambda self, market: {"jobs": [{"jd_id": "real1", "jd_title": "Developer Intern", "jd_skills": ["python", "sql"], "jd_text": "Python SQL", "is_entry": True, "location": "Hanoi"}], "warnings": [], "stale": False, "cached": False, "fetched_at": "2026-11-22T00:00:00Z"})
+    server, _ = web_server
+    payload = {"cv_text": "Student project with Python and SQL", "run_id": "test_model", "sort_by": "gnn"}
+    status, raw, _ = request(server, "POST", "/api/opportunities", payload)
+    result = json.loads(raw)
+    assert status == 200 and result["sort_by"] == "skills"
+    assert result["ranked_jobs"][0]["gnn_score"] is None
+    assert result["ranked_jobs"][0]["skill_coverage"] == 100
+    assert result["warnings"]
+    for invalid in ({"market": {}}, {"sort_by": []}, {"top_k": True}, {"entry_only": "true"}):
+        assert request(server, "POST", "/api/opportunities", {**payload, **invalid})[0] == 400
+
+
+def test_live_result_reports_recognized_skills_missing_from_trained_graph(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from cvjd_gnn.web import RUN_FILES
+
+    folder = tmp_path / "runs" / "recorded"
+    folder.mkdir(parents=True)
+    for filename in RUN_FILES:
+        (folder / filename).write_text("test fixture", encoding="utf-8")
+    service = InferenceService(folder.parent)
+    monkeypatch.setattr(service, "models", lambda: [
+        {"id": "recorded", "dataset_kind": "imported", "has_weak_labels": True}])
+    monkeypatch.setattr(service.feed, "get", lambda market: {
+        "jobs": [{"jd_id": "job", "jd_title": "Developer Intern", "jd_text": "Python Next.js",
+                  "jd_skills": ["python", "NextJS"], "is_entry": True, "location": "Hanoi"}],
+        "warnings": [], "fetched_at": "2026-11-28T00:00:00Z", "stale": False, "cached": False})
+    monkeypatch.setattr("cvjd_gnn.predict.load_run", lambda folder: (
+        None, None, SimpleNamespace(skill_names=["python"]), {}, {}))
+    monkeypatch.setattr("cvjd_gnn.predict.score_live_jobs", lambda *args: {"job": 50.0})
+    result = service.opportunities({"run_id": "recorded", "cv_text": "Student project using Python and Next.js"})
+    assert result["recognized_skills"] == ["next.js", "python"]
+    assert result["unknown_graph_skills"] == ["next.js"]
+    assert result["ranked_jobs"][0]["matched_skills"] == "next.js; python"

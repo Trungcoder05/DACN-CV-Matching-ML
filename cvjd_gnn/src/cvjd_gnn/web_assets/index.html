@@ -23,7 +23,7 @@
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy"><div class="eyebrow"><span></span>ĐỒ ÁN CHUYÊN NGÀNH · CÔNG NGHỆ THÔNG TIN</div>
         <h1 id="page-title">Một CV. Nhiều cơ hội.<br><span>Tìm vị trí phù hợp với bạn.</span></h1>
-        <p>Kết nối kỹ năng trong CV với yêu cầu tuyển dụng thực tập.<br class="desktop-only"> Phân tích bằng mô hình mạng nơ-ron đồ thị của nhóm.</p>
+        <p>Đọc CV, đối chiếu kỹ năng và tìm tin tuyển dụng có nguồn.<br class="desktop-only"> Kiểm tra yêu cầu công việc trước khi ứng tuyển.</p>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <svg viewBox="0 0 370 170" fill="none">
@@ -51,12 +51,20 @@
 
     <div class="workspace" id="workspace">
       <section class="input-panel panel" aria-labelledby="input-title">
-        <div class="panel-heading"><div class="step-number">01</div><div><h2 id="input-title">Hồ sơ của bạn</h2><p>Bắt đầu với nội dung CV cần phân tích.</p></div></div>
+        <div class="panel-heading"><div><h2 id="input-title">Hồ sơ của bạn</h2><p>Bắt đầu với nội dung CV cần phân tích.</p></div></div>
         <form id="cv-form">
+          <div class="skills-field"><label for="search-mode">Chế độ phân tích</label><select id="search-mode"><option value="live">CV thật · Tìm tin đang tuyển</option><option value="catalog">Thử GNN với danh mục huấn luyện</option></select></div>
+          <div id="live-options" class="live-options">
+            <label for="market">Khu vực tuyển dụng</label><select id="market"><option value="vn">Việt Nam · nguồn Bosch</option><option value="international">Quốc tế · nguồn Arbeitnow</option></select>
+            <label for="keywords">Lọc vị trí hoặc địa điểm</label><input id="keywords" maxlength="100" placeholder="Ví dụ: software, data, Hanoi">
+            <label class="checkbox-label"><input id="entry-only" type="checkbox" checked> Chỉ thực tập / fresher / junior theo tin</label>
+            <label for="sort-by">Thứ tự gợi ý</label><select id="sort-by"><option value="skills">Số kỹ năng trùng</option><option value="gnn">Điểm GNN thử nghiệm</option></select>
+            <p class="field-hint">Tin được tải khi phân tích và lưu tạm tối đa 15 phút. Phạm vi nguồn còn giới hạn.</p>
+          </div>
           <div class="tabs" role="tablist" aria-label="Cách nhập CV"><button id="text-tab" type="button" role="tab" aria-selected="true" aria-controls="text-panel" class="active">Dán nội dung</button><button id="file-tab" type="button" role="tab" aria-selected="false" aria-controls="file-panel" tabindex="-1">Tải tệp lên</button></div>
           <p id="file-status" class="file-status" role="status" hidden></p>
           <div id="text-panel" role="tabpanel" aria-labelledby="text-tab">
-            <div class="field-heading"><label for="cv-text">Nội dung CV <span class="required">*</span></label><button type="button" id="sample-button" class="text-button">Dùng CV mẫu <span aria-hidden="true">↗</span></button></div>
+            <div class="field-heading"><label for="cv-text">Nội dung CV <span class="required">*</span></label><button type="button" id="sample-button" class="text-button">Dùng CV mẫu</button></div>
             <textarea id="cv-text" rows="11" maxlength="100000" placeholder="Dán CV của bạn tại đây…&#10;&#10;Nên có thông tin về kỹ năng, học vấn, kinh nghiệm và các dự án đã thực hiện." aria-describedby="text-hint"></textarea>
             <div class="textarea-footer"><span id="text-hint">Giữ lại nội dung liên quan đến chuyên môn.</span><span id="character-count">0 ký tự</span></div>
           </div>
@@ -64,15 +72,15 @@
             <div class="drop-zone" id="drop-zone">
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 7h13l8 8v26H12V7h3m16 1v9h8M24 33V22m-5 5 5-5 5 5"/></svg>
               <strong>Thả CV vào đây</strong><p>hoặc chọn tệp từ máy tính của bạn</p>
-              <label for="cv-file" class="file-label">Chọn tệp</label><input id="cv-file" type="file" accept=".txt,.json,text/plain,application/json">
-              <small>TXT hoặc JSON · Tối đa 1 MB</small>
+              <label for="cv-file" class="file-label">Chọn tệp</label><input id="cv-file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt,.json">
+              <small>PDF · DOCX · PNG · JPG · TXT · JSON<br>Tối đa 8 MB, PDF tối đa 15 trang</small>
             </div>
-            <p class="upload-hint">Với CV dạng PDF, bạn có thể sao chép văn bản sang tab “Dán nội dung”.</p>
+            <p class="upload-hint">Nhận ảnh CV tiếng Việt và tiếng Anh. OCR có thể còn sai tên riêng, số hoặc tên công nghệ; hãy kiểm tra văn bản trước khi phân tích. PDF cần lớp văn bản; với bản scan, xuất thành ảnh PNG/JPG.</p>
           </div>
           <div class="skills-field"><label for="cv-skills">Kỹ năng <span class="optional">không bắt buộc</span></label><input id="cv-skills" type="text" maxlength="10000" placeholder="Ví dụ: Python, SQL, Git"><p class="field-hint">Phân cách bằng dấu phẩy. Để trống để tự nhận diện.</p></div>
           <div class="form-options"><label for="top-k">Số vị trí muốn xem</label><select id="top-k"><option value="3">Top 3</option><option value="5" selected>Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option></select></div>
           <div id="form-error" class="form-error" role="alert" hidden></div>
-          <button id="analyze-button" class="primary-button" type="submit" disabled><span class="spinner" hidden></span><span id="analyze-label">Phân tích CV</span><span class="button-arrow" aria-hidden="true">→</span></button>
+          <button id="analyze-button" class="primary-button" type="submit"><span class="spinner" hidden></span><span id="analyze-label">Phân tích CV</span></button>
           <p class="privacy-note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2M3 7h10v8H3z"/></svg>Nội dung CV được xử lý trên máy, không lưu tệp tải lên.</p>
         </form>
       </section>
@@ -85,6 +93,8 @@
         </div>
         <div id="loading-state" class="loading-state" role="status" hidden><span class="large-spinner"></span><h3>Đang kết nối kỹ năng với cơ hội…</h3><p>Mô hình đang phân tích hồ sơ của bạn.</p></div>
         <div id="results-content" hidden>
+          <div id="profile-results" class="profile-results" hidden></div>
+          <div id="result-warnings" class="result-warnings" role="status" hidden></div>
           <div class="recognized-box"><div><span class="recognized-icon" aria-hidden="true">✦</span><strong>Kỹ năng được sử dụng</strong><span id="skill-count" class="count-badge"></span></div><div id="recognized-skills" class="tags"></div><p id="unknown-skills" class="field-hint" hidden></p></div>
           <p id="result-summary" class="result-summary" aria-live="polite"></p>
           <div id="job-results" class="job-results"></div>
@@ -94,6 +104,6 @@
     </div>
     <footer><span>CVMatch <span class="footer-separator">/</span> Đồ án chuyên ngành công nghệ phần mềm</span><span>Python · GraphSAGE · GNN</span></footer>
   </main>
-  <dialog id="help-dialog"><button id="close-help" class="close-dialog" aria-label="Đóng hướng dẫn">×</button><div class="section-kicker">BẮT ĐẦU TRONG 3 BƯỚC</div><h2>Từ hồ sơ đến cơ hội</h2><ol><li><strong>Chọn mô hình đã huấn luyện.</strong><p>Mô hình mới lưu trong thư mục runs sẽ xuất hiện khi bạn tải lại trang.</p></li><li><strong>Nhập nội dung CV.</strong><p>Dán văn bản hoặc tải TXT/JSON. Tệp JSON cần trường cv_text; cv_skills là danh sách kỹ năng tùy chọn.</p></li><li><strong>Bấm “Phân tích CV”.</strong><p>Xem điểm xếp hạng, kỹ năng trùng và kỹ năng cần bổ sung. Bạn có thể xuất kết quả thành CSV.</p></li></ol><p class="help-note">Mô hình demo dùng dữ liệu giả lập để kiểm tra chương trình. Cần huấn luyện trên dữ liệu hoàn chỉnh trước khi đánh giá chất lượng gợi ý.</p><button id="help-done" class="primary-button" type="button">Bắt đầu phân tích <span aria-hidden="true">→</span></button></dialog>
+  <dialog id="help-dialog"><button id="close-help" class="close-dialog" aria-label="Đóng hướng dẫn">×</button><h2>Từ hồ sơ đến cơ hội</h2><ol><li><strong>Chọn chế độ và khu vực.</strong><p>“CV thật” tìm tin đang tuyển từ các nguồn được ghi trong bộ lọc. Bạn có thể bỏ lọc thực tập/junior để xem thêm vị trí.</p></li><li><strong>Tải CV và kiểm tra văn bản.</strong><p>Nhận PDF có lớp văn bản, DOCX, PNG/JPG, TXT/JSON. OCR ảnh có thể sai dấu tiếng Việt; sửa lại trước khi phân tích.</p></li><li><strong>Đối chiếu yêu cầu công việc.</strong><p>Xem công ty, kỹ năng, thời điểm tải và mở tin gốc để kiểm tra yêu cầu rồi ứng tuyển. Có thể xuất CSV.</p></li></ol><p class="help-note">GNN hiện là mô hình thử nghiệm học nhãn tự động, chưa xác nhận chất lượng trên JD mới. Tỷ lệ kỹ năng trùng không phải xác suất được tuyển.</p><button id="help-done" class="primary-button" type="button">Bắt đầu phân tích</button></dialog>
 </body>
 </html>
